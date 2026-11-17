@@ -5,6 +5,23 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
+if ($Action -eq 'edit') {
+    $notePath = Join-Path $PWD 'content/index.md'
+    if (-not (Test-Path -LiteralPath $notePath)) { throw "Blog homepage not found: $notePath" }
+    $uri = 'obsidian://open?path=' + [uri]::EscapeDataString($notePath)
+    $candidates = @(
+        (Join-Path $env:LOCALAPPDATA 'Programs/Obsidian/Obsidian.exe'),
+        (Join-Path $env:ProgramFiles 'Obsidian/Obsidian.exe')
+    )
+    $obsidian = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($obsidian) {
+        Start-Process -FilePath $obsidian -ArgumentList $uri -WindowStyle Normal
+    } else {
+        Start-Process $uri
+    }
+    Write-Host "Opening blog in Obsidian: $notePath"
+    exit 0
+}
 $nodeMarker = Join-Path $PWD '.local/node-directory.txt'
 if (Test-Path $nodeMarker) {
     $nodeDir = Join-Path $PWD ('.local/' + (Get-Content $nodeMarker).Trim())
@@ -56,10 +73,6 @@ switch ($Action) {
         & node quartz/bootstrap-cli.mjs plugin install @pluginNames --concurrency 4
         if ($LASTEXITCODE -ne 0) { throw 'Plugin installation failed.' }
         Build-Blog
-    }
-    'edit' {
-        $vaultPath = Join-Path $PWD 'content'
-        Start-Process ('obsidian://open?vault=' + [uri]::EscapeDataString($vaultPath))
     }
     'status' { Invoke-Git status --short --branch }
     'pull' {
